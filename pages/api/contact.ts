@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Resend } from "resend";
 import { formatContactSourceUrl, INTRODUCTION_FORM_FLOW } from "@/lib/contactSource";
 import { normalizeContactableTimes, normalizePreferredContactMethod } from "@/lib/introductionContactPreferences";
+import { normalizeIntroductionRequestTypes } from "@/lib/introductionRequestTypes";
 
 const NOTIFY_TO = ["k.umezu@orb-inc.co.jp", "himori@orb-inc.co.jp", "y.suzuki@orb-inc.co.jp", "s.ohori@orb-inc.co.jp", "n.iida@orb-inc.co.jp"];
 
@@ -34,13 +35,13 @@ type ContactPayload = {
   advisoryContractPreference?: string;
   businessType?: string;
   companyName?: string;
-  employeeCount?: string;
   industry?: string;
   name?: string;
   email?: string;
   phone?: string;
   contactableTimes?: string[];
   preferredContactMethod?: string;
+  requestTypes?: string[];
   requestDetail?: string;
 };
 
@@ -108,13 +109,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     advisoryContractPreference,
     businessType,
     companyName,
-    employeeCount,
     industry,
     name,
     email,
     phone,
     contactableTimes,
     preferredContactMethod,
+    requestTypes,
     requestDetail,
   } = req.body as ContactPayload;
 
@@ -126,13 +127,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const isIndividual = businessType === "個人";
   const isCorporationPlanned = businessType === "法人設立予定";
   const requiresContractQuestions = isCorporate || isIndividual || isCorporationPlanned;
-  const requiresEmployeeCount = isCorporate || isIndividual;
   const requiresIndustry = isCorporate || isIndividual || isCorporationPlanned;
   const consultationCategory = getConsultationCategory(clientType, businessType, isIntroductionStep);
   const financialAmountLabel = clientType === "相続税申告" ? "おおよその相続財産の総額" : "年間のおおよその売上額";
   const inheritanceAssetText = inheritanceAssets?.join("、") || "未入力";
   const contactableTimeText = normalizeContactableTimes(contactableTimes).join("、") || "未選択";
   const preferredContactMethodText = normalizePreferredContactMethod(preferredContactMethod);
+  const normalizedRequestTypes = normalizeIntroductionRequestTypes(requestTypes);
+  const requestTypesText = normalizedRequestTypes.join("、");
   const sourcePageUrl = formatContactSourceUrl(sourcePage);
 
   if (
@@ -140,12 +142,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     !name?.trim() ||
     !email?.trim() ||
     !phone?.trim() ||
-    !requestDetail?.trim() ||
+    (!isIntroductionStep && !requestDetail?.trim()) ||
     (isIntroductionStep && (!annualSales?.trim() || !businessType?.trim())) ||
+    (isIntroductionStep && !isInheritanceTax && normalizedRequestTypes.length === 0) ||
     (isIntroductionStep && isInheritanceTax && (!legalHeirCount?.trim() || !inheritanceAssets?.length || !inheritanceStatus?.trim())) ||
     (isIntroductionStep && requiresContractQuestions && (!advisoryContractPreference?.trim() || !currentTaxAdvisorContract?.trim())) ||
     (isIntroductionStep && isCorporate && !companyName?.trim()) ||
-    (isIntroductionStep && requiresEmployeeCount && !employeeCount?.trim()) ||
     (isIntroductionStep && requiresIndustry && !industry?.trim())
   ) {
     res.status(400).json({ ok: false, error: "必須項目が未入力です" });
@@ -166,7 +168,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         `【流入元ページ】${sourcePageUrl}`,
         `【ご相談者様の区分】${consultationCategory}`,
         ...(isIntroductionStep && isCorporate ? [`【会社名】${companyName}`] : []),
-        ...(isIntroductionStep && requiresEmployeeCount ? [`【従業員数】${employeeCount}`] : []),
         ...(isIntroductionStep && requiresIndustry ? [`【業種】${industry}`] : []),
         `【お名前】${name}`,
         `【メールアドレス】${email}`,
@@ -178,7 +179,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ...(isIntroductionStep && isInheritanceTax ? [`【法定相続人】${legalHeirCount}`, `【相続財産】${inheritanceAssetText}`] : []),
         ...(isIntroductionStep ? [`【${financialAmountLabel}】${annualSales}`] : []),
         ...(isIntroductionStep && isInheritanceTax ? [`【相続の発生状況】${inheritanceStatus}`] : []),
-        `【依頼したい内容】${requestDetail}`,
+        ...(isIntroductionStep
+          ? isInheritanceTax
+            ? [`【依頼したい内容】${requestDetail?.trim() || "未入力"}`]
+            : [`【依頼内容】${requestTypesText}`, `【補足】${requestDetail?.trim() || "未入力"}`]
+          : [`【依頼したい内容】${requestDetail}`]),
       ].join("\n"),
     });
 
@@ -194,7 +199,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         "",
         `【ご相談者様の区分】${consultationCategory}`,
         ...(isIntroductionStep && isCorporate ? [`【会社名】${companyName}`] : []),
-        ...(isIntroductionStep && requiresEmployeeCount ? [`【従業員数】${employeeCount}`] : []),
         ...(isIntroductionStep && requiresIndustry ? [`【業種】${industry}`] : []),
         `【お名前】${name}`,
         `【メールアドレス】${email}`,
@@ -206,7 +210,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ...(isIntroductionStep && isInheritanceTax ? [`【法定相続人】${legalHeirCount}`, `【相続財産】${inheritanceAssetText}`] : []),
         ...(isIntroductionStep ? [`【${financialAmountLabel}】${annualSales}`] : []),
         ...(isIntroductionStep && isInheritanceTax ? [`【相続の発生状況】${inheritanceStatus}`] : []),
-        `【依頼したい内容】${requestDetail}`,
+        ...(isIntroductionStep
+          ? isInheritanceTax
+            ? [`【依頼したい内容】${requestDetail?.trim() || "未入力"}`]
+            : [`【依頼内容】${requestTypesText}`, `【補足】${requestDetail?.trim() || "未入力"}`]
+          : [`【依頼したい内容】${requestDetail}`]),
         "",
         "内容を確認のうえ、担当のコーディネーターより1〜3営業日以内にご連絡いたします。",
         "今しばらくお待ちください。",

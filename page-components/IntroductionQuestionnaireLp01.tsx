@@ -8,6 +8,7 @@ import GlobalFooter from "@/components/GlobalFooter";
 import { INTRODUCTION_FORM_FLOW, normalizeIntroductionSourcePath } from "@/lib/contactSource";
 import { getAllPrefectures, getCitiesByPrefecture } from "@/lib/data";
 import { CONTACTABLE_TIME_OPTIONS, PREFERRED_CONTACT_METHOD_OPTIONS } from "@/lib/introductionContactPreferences";
+import { INTRODUCTION_REQUEST_TYPE_OPTIONS } from "@/lib/introductionRequestTypes";
 import {
   INTRODUCTION_RECEPTION_STORAGE_KEY,
   isValidIntroductionReceptionCode,
@@ -62,8 +63,6 @@ const INHERITANCE_ASSET_TOTAL_OPTIONS = [
 const LEGAL_HEIR_OPTIONS = ["1人", "2人", "3人", "4人", "5人以上", "わからない"];
 const INHERITANCE_ASSET_OPTIONS = ["預金・株式など金融資産", "土地・建物", "自動車", "生命保険", "不明な財産がある"];
 const INHERITANCE_STATUS_OPTIONS = ["発生（お亡くなりになっている）", "未発生（お亡くなりになっていない）", "わからない"];
-
-const EMPLOYEE_COUNT_OPTIONS = ["1人(ご本人のみ)", "2〜4人", "5〜9人", "10〜49人", "50〜99人", "100〜499人", "500〜999人", "1,000人〜"];
 
 function getDefaultBusinessType(clientType: string) {
   if (clientType === "法人") return "法人";
@@ -141,10 +140,10 @@ export default function IntroductionQuestionnaireLp01() {
   const [inheritanceStatus, setInheritanceStatus] = useState("");
   const [currentTaxAdvisorContract, setCurrentTaxAdvisorContract] = useState("");
   const [advisoryContractPreference, setAdvisoryContractPreference] = useState("");
+  const [requestTypes, setRequestTypes] = useState<string[]>([]);
   const [requestDetail, setRequestDetail] = useState("");
   const [businessType, setBusinessType] = useState("");
   const [companyName, setCompanyName] = useState("");
-  const [employeeCount, setEmployeeCount] = useState("");
   const [industry, setIndustry] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -184,12 +183,10 @@ export default function IntroductionQuestionnaireLp01() {
     () => allPrefectures.filter((item) => !region || REGION_GROUPS.find(({ label }) => label === region)?.prefectures.includes(item.slug)),
     [allPrefectures, region],
   );
-  const hasRequestDetail = Boolean(requestDetail.trim());
   const isCorporate = businessType === "法人";
   const isIndividual = businessType === "個人";
   const isCorporationPlanned = businessType === "法人設立予定";
   const requiresContractQuestions = isCorporate || isIndividual || isCorporationPlanned;
-  const requiresEmployeeCount = isCorporate || isIndividual;
   const requiresIndustry = isCorporate || isIndividual || isCorporationPlanned;
   const isBusinessTypeFixed = clientType === "法人" || clientType === "法人設立・法人化予定" || clientType === "個人事業主・フリーランス";
   const isInheritanceTax = clientType === "相続税申告";
@@ -209,10 +206,10 @@ export default function IntroductionQuestionnaireLp01() {
     : clientType === "法人" || clientType === "法人設立・法人化予定"
     ? CORPORATE_ANNUAL_SALES_OPTIONS
     : ANNUAL_SALES_OPTIONS;
+  const hasRequestDetail = Boolean(requestDetail.trim());
   const hasRequiredProfile = Boolean(
     businessType
     && (!isCorporate || companyName.trim())
-    && (!requiresEmployeeCount || employeeCount)
     && (!requiresIndustry || industry.trim())
     && (!requiresContractQuestions || (advisoryContractPreference && currentTaxAdvisorContract)),
   );
@@ -260,14 +257,14 @@ export default function IntroductionQuestionnaireLp01() {
           advisoryContractPreference,
           businessType,
           companyName: companyName.trim(),
-          employeeCount,
           industry: industry.trim(),
           name,
           email,
           phone,
           contactableTimes,
           preferredContactMethod,
-          requestDetail: requestDetail.trim() || "ご希望内容は担当者からのヒアリングを希望",
+          requestTypes,
+          requestDetail: requestDetail.trim(),
         }),
       });
 
@@ -305,7 +302,7 @@ export default function IntroductionQuestionnaireLp01() {
     : isInheritanceTax && step === inheritanceStatusStep
     ? Boolean(inheritanceStatus)
     : step === requestDetailStep
-    ? true
+    ? isInheritanceTax || requestTypes.length > 0
     : step === contactStep
     ? Boolean(hasRequiredProfile && name.trim() && email.trim() && phone.trim() && agreed)
     : false;
@@ -412,13 +409,18 @@ export default function IntroductionQuestionnaireLp01() {
           </section>}
 
           {step >= requestDetailStep && <section className="intro-questionnaire__question" data-question-step={requestDetailStep}>
-            <QuestionMessage>税理士に依頼したい内容を教えてください <small>任意</small></QuestionMessage>
+            <QuestionMessage>{isInheritanceTax ? <>税理士に依頼したい内容を教えてください <small>任意</small></> : <>税理士に依頼内容を選択してください <small>必須 / 複数選択可</small></>}</QuestionMessage>
             <div className="intro-questionnaire__card">
-              <div className="intro-questionnaire__textarea-wrap">
-                <label htmlFor="requestDetail">依頼したい内容（任意）</label>
+              {!isInheritanceTax && <div className="intro-questionnaire__options intro-questionnaire__options--stack">
+                {INTRODUCTION_REQUEST_TYPE_OPTIONS.map((label) => <MultipleChoiceCard key={label} label={label} selected={requestTypes.includes(label)} onClick={() => setRequestTypes((current) => current.includes(label) ? current.filter((item) => item !== label) : [...current, label])} />)}
+              </div>}
+              <div className={`intro-questionnaire__textarea-wrap ${isInheritanceTax ? "" : "intro-questionnaire__request-supplement"}`}>
+                <label htmlFor="requestDetail">{isInheritanceTax ? "依頼したい内容（任意）" : "補足（任意）"}</label>
                 <textarea id="requestDetail" value={requestDetail} onChange={(event) => setRequestDetail(event.target.value)} rows={6} placeholder={requestDetailPlaceholder} />
               </div>
-              {step === requestDetailStep && <div className="intro-questionnaire__actions"><button type="button" onClick={() => setStep(contactStep)} className={`intro-questionnaire__back ${hasRequestDetail ? "" : "is-primary"}`}>スキップ</button><button type="button" disabled={!hasRequestDetail} onClick={next} className={`intro-questionnaire__next ${hasRequestDetail ? "" : "is-muted"}`}>次へ<ArrowRight /></button></div>}
+              {step === requestDetailStep && (isInheritanceTax
+                ? <div className="intro-questionnaire__actions"><button type="button" onClick={() => setStep(contactStep)} className={`intro-questionnaire__back ${hasRequestDetail ? "" : "is-primary"}`}>スキップ</button><button type="button" disabled={!hasRequestDetail} onClick={next} className={`intro-questionnaire__next ${hasRequestDetail ? "" : "is-muted"}`}>次へ<ArrowRight /></button></div>
+                : <div className="intro-questionnaire__actions"><span /><button type="button" disabled={!canContinue} onClick={next} className="intro-questionnaire__next">次へ<ArrowRight /></button></div>)}
             </div>
           </section>}
 
@@ -429,7 +431,6 @@ export default function IntroductionQuestionnaireLp01() {
                 <div className="intro-questionnaire__privacy-note"><LockKeyhole /> 入力情報は個人情報保護方針に基づき、許可なく第三者に共有されることはありません。</div>
                 <label>法人/個人<select value={businessType} onChange={(event) => setBusinessType(event.target.value)} disabled={isBusinessTypeFixed} required><option value="">選択してください</option><option value="法人">法人</option><option value="個人">個人</option><option value="法人設立予定">法人設立予定</option></select></label>
                 {isCorporate && <label>会社名<input value={companyName} onChange={(event) => setCompanyName(event.target.value)} placeholder="例：株式会社税理士クラウド" required /></label>}
-                {requiresEmployeeCount && <label>従業員数<select value={employeeCount} onChange={(event) => setEmployeeCount(event.target.value)} required><option value="">選択してください</option>{EMPLOYEE_COUNT_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>}
                 {requiresIndustry && <label>業種<input value={industry} onChange={(event) => setIndustry(event.target.value)} placeholder="例：IT・Webサービス" required /></label>}
                 <label>お名前<input value={name} onChange={(event) => setName(event.target.value)} placeholder="例：山田 太郎" required /></label>
                 <label>メールアドレス<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="例：zeiri4@zeiri4.com" required /></label>
@@ -508,6 +509,7 @@ export default function IntroductionQuestionnaireLp01() {
         .intro-questionnaire__select-wrap select, .intro-questionnaire__textarea-wrap textarea, .intro-questionnaire__contact-fields input:not([type=checkbox]):not([type=radio]), .intro-questionnaire__contact-fields select { width: 100%; border: 1px solid #82b2e2; border-radius: 4px; background: #fff; padding: 12px; color: #153e79; font: inherit; font-size: .86rem; outline: none; }
         .intro-questionnaire__select-wrap select:focus, .intro-questionnaire__textarea-wrap textarea:focus, .intro-questionnaire__contact-fields input:focus, .intro-questionnaire__contact-fields select:focus { border-color: #0875c9; box-shadow: 0 0 0 3px rgba(8, 117, 201, .13); }
         .intro-questionnaire__textarea-wrap textarea { resize: vertical; line-height: 1.65; }
+        .intro-questionnaire__request-supplement { margin-top: 18px; }
         .intro-questionnaire__contact-fields { display: grid; gap: 14px; }
         .intro-questionnaire__contact-fields > label { display: grid; gap: 6px; }
         .intro-questionnaire__optional-group { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
