@@ -10,18 +10,21 @@ import GlobalFooter from "@/components/GlobalFooter";
 import IntroductionContactChannels from "@/components/IntroductionContactChannels";
 import {
   buildIntroductionReceptionLineUrl,
+  INTRODUCTION_RECEPTION_LINE_FALLBACK_URL,
   INTRODUCTION_RECEPTION_STORAGE_KEY,
   isValidIntroductionReceptionCode,
 } from "@/lib/introductionReception";
 
 export default function IntroductionThanks() {
   const router = useRouter();
-  const [receptionLineUrl, setReceptionLineUrl] = useState<string>();
+  const [receptionLineUrl, setReceptionLineUrl] = useState(INTRODUCTION_RECEPTION_LINE_FALLBACK_URL);
+  const [hasReceptionCode, setHasReceptionCode] = useState(false);
 
   useEffect(() => {
     const receptionCode = sessionStorage.getItem(INTRODUCTION_RECEPTION_STORAGE_KEY);
     if (isValidIntroductionReceptionCode(receptionCode)) {
       setReceptionLineUrl(buildIntroductionReceptionLineUrl(receptionCode!));
+      setHasReceptionCode(true);
     }
 
     if (router.pathname !== "/introduction/thanks") return;
@@ -56,7 +59,7 @@ export default function IntroductionThanks() {
 
           <div className="mt-8 rounded-2xl border border-primary/20 bg-white p-5 shadow-sm">
             <p className="mb-3 text-sm font-bold text-foreground">お急ぎの方はこちら</p>
-            <IntroductionContactChannels variant="thanks" lineContactUrl={receptionLineUrl} />
+            <IntroductionContactChannels variant="thanks" lineContactUrl={receptionLineUrl} isReceptionLineUrl={hasReceptionCode} />
           </div>
 
           <div className="mt-8">

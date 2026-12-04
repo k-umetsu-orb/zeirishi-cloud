@@ -32,7 +32,6 @@ type ContactPayload = {
   inheritanceAssets?: string[];
   inheritanceStatus?: string;
   currentTaxAdvisorContract?: string;
-  advisoryContractPreference?: string;
   businessType?: string;
   companyName?: string;
   industry?: string;
@@ -106,7 +105,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     inheritanceAssets,
     inheritanceStatus,
     currentTaxAdvisorContract,
-    advisoryContractPreference,
     businessType,
     companyName,
     industry,
@@ -126,7 +124,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const isCorporate = businessType === "法人";
   const isIndividual = businessType === "個人";
   const isCorporationPlanned = businessType === "法人設立予定";
-  const requiresContractQuestions = isCorporate || isIndividual || isCorporationPlanned;
+  const requiresCurrentTaxAdvisorContract = isCorporate || isIndividual || isCorporationPlanned;
   const requiresIndustry = isCorporate || isIndividual || isCorporationPlanned;
   const consultationCategory = getConsultationCategory(clientType, businessType, isIntroductionStep);
   const financialAmountLabel = clientType === "相続税申告" ? "おおよその相続財産の総額" : "年間のおおよその売上額";
@@ -146,7 +144,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     (isIntroductionStep && (!annualSales?.trim() || !businessType?.trim())) ||
     (isIntroductionStep && !isInheritanceTax && normalizedRequestTypes.length === 0) ||
     (isIntroductionStep && isInheritanceTax && (!legalHeirCount?.trim() || !inheritanceAssets?.length || !inheritanceStatus?.trim())) ||
-    (isIntroductionStep && requiresContractQuestions && (!advisoryContractPreference?.trim() || !currentTaxAdvisorContract?.trim())) ||
+    (isIntroductionStep && requiresCurrentTaxAdvisorContract && !currentTaxAdvisorContract?.trim()) ||
     (isIntroductionStep && isCorporate && !companyName?.trim()) ||
     (isIntroductionStep && requiresIndustry && !industry?.trim())
   ) {
@@ -174,7 +172,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         `【電話番号】${phone || "未入力"}`,
         `【日中つながりやすい時間帯】${contactableTimeText}`,
         `【ご希望の連絡方法】${preferredContactMethodText}`,
-        ...(isIntroductionStep && requiresContractQuestions ? [`【税理士との顧問契約を希望する】${advisoryContractPreference}`, `【現在の税理士契約の有無】${currentTaxAdvisorContract}`] : []),
+        ...(isIntroductionStep && requiresCurrentTaxAdvisorContract ? [`【現在の税理士契約の有無】${currentTaxAdvisorContract}`] : []),
         `【お探しのエリア】${area}`,
         ...(isIntroductionStep && isInheritanceTax ? [`【法定相続人】${legalHeirCount}`, `【相続財産】${inheritanceAssetText}`] : []),
         ...(isIntroductionStep ? [`【${financialAmountLabel}】${annualSales}`] : []),
@@ -205,7 +203,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         `【電話番号】${phone || "未入力"}`,
         `【日中つながりやすい時間帯】${contactableTimeText}`,
         `【ご希望の連絡方法】${preferredContactMethodText}`,
-        ...(isIntroductionStep && requiresContractQuestions ? [`【税理士との顧問契約を希望する】${advisoryContractPreference}`, `【現在の税理士契約の有無】${currentTaxAdvisorContract}`] : []),
+        ...(isIntroductionStep && requiresCurrentTaxAdvisorContract ? [`【現在の税理士契約の有無】${currentTaxAdvisorContract}`] : []),
         `【お探しのエリア】${area}`,
         ...(isIntroductionStep && isInheritanceTax ? [`【法定相続人】${legalHeirCount}`, `【相続財産】${inheritanceAssetText}`] : []),
         ...(isIntroductionStep ? [`【${financialAmountLabel}】${annualSales}`] : []),

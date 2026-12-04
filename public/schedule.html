@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>面談のお申し込み｜税理士クラウド</title>
+<style>
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:#222;background:#f5f6f8}
+.wrap{max-width:520px;margin:0 auto;padding:16px 12px 130px}
+h1{font-size:18px;margin:4px 0 4px}.sub{font-size:13px;color:#666;margin:0 0 10px}
+.f{background:#fff;border-radius:12px;padding:12px;margin:10px 0 6px}
+label{display:block;font-size:13px;font-weight:bold;margin:8px 0 4px}
+.req{color:#d93025;font-size:11px;font-weight:bold;margin-left:6px}
+input{width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:1px solid #cfd6e4;border-radius:8px}
+.card{background:#fff;border-radius:12px;padding:10px 8px}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px;font-size:14px;font-weight:bold}
+.nb{border:1px solid #cfd6e4;background:#fff;color:#1F4E9C;border-radius:8px;padding:6px 10px;font-size:13px}
+.nb:disabled{color:#bbb;border-color:#e3e6ec}
+.nb.on{background:#1F4E9C;color:#fff;border-color:#1F4E9C}
+.rd{display:flex;gap:8px}.rd .nb{flex:1;padding:10px;font-size:15px}
+table{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed}
+th{font-size:12px;font-weight:bold;color:#444;line-height:1.3;padding:2px 0}
+td.s{border:1px solid #cfd6e4;border-radius:6px;height:36px;text-align:center;font-size:11px;color:#a9b4c9;background:#fff;user-select:none;white-space:nowrap;cursor:pointer}
+td.s.on{background:#1F4E9C;color:#fff;border-color:#1F4E9C;font-weight:bold}
+.err{color:#d93025;font-size:12px;text-align:center;margin:0 0 6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e3e6ec;padding:10px 14px}
+.btn{display:block;max-width:520px;margin:0 auto;border:0;border-radius:10px;background:#1F4E9C;color:#fff;font-size:16px;font-weight:bold;padding:14px;width:100%}
+.btn:disabled{background:#9aa9c7}
+.cnt{text-align:center;font-size:12px;color:#666;margin-bottom:6px}
+.done{text-align:center;padding:60px 20px;font-size:15px;line-height:1.8}
+.hide{display:none}
+</style>
+</head>
+<body>
+<!--
+  税理士クラウド 面談の日程のページ（LINEボットから開く）
+  ・このファイル1つだけで動きます（画像・外部ファイルなし）
+  ・LINEボットが「…/schedule.html?t=（合言葉）&b=（ボットの番号）」の形で開きます
+  ・送信先は下の API（Google Apps Script のボット）です。ボットを作り直したときだけ書き換えます
+-->
+<div class="wrap" id="app">
+  <div class="done" id="loading">読み込み中…</div>
+  <div id="main" class="hide">
+    <h1 id="ttl">面談のお申し込み</h1><p class="sub" id="firm"></p>
+    <div class="f"><label>お名前<span class="req">必須</span></label><input id="nm" placeholder="山田 太郎" autocomplete="name">
+      <label>電話番号<span class="req">必須</span></label><input id="ph" type="tel" placeholder="090-1234-5678" autocomplete="tel"></div>
+    <div class="f hide" id="mt"><label>ご希望の方法<span class="req">必須</span></label><div class="rd"><button type="button" class="nb mm" data-m="電話">📞 電話</button><button type="button" class="nb mm" data-m="オンライン">💻 オンライン</button></div></div>
+    <h1 style="margin-top:20px" id="dh">面談のご希望日時</h1><p class="sub">ご都合のいい時間を<b><span id="minn">3</span>つ以上</b>タップしてください（1時間ごと・平日のみ）</p>
+    <div class="card"><div class="nav"><button class="nb" id="pv">‹ 前の週へ</button><span id="wk"></span><button class="nb" id="nx">次の週へ ›</button></div>
+      <table id="tb"></table></div>
+  </div>
+</div>
+<div class="bar hide" id="bar"><div class="err" id="err"></div><div class="cnt" id="cnt"></div><button class="btn" id="go">この内容で申し込む</button></div>
+<script>
+const API = {
+  '1': 'https://script.google.com/macros/s/AKfycbx-XedkiHwz6tE78WS69a1EmUGGUpL4hceFUcFixewAYzsx0yQ8Dg6OHEUG3YD3rZITyg/exec', // 税理士クラウド（@700ltdiz）
+  '2': 'https://script.google.com/macros/s/AKfycbwTBRy9f6TNCX-ZsBlPJSeRvm3Fkl0VIazVtnand7HwN2VHMhnhcewMrYWebegDZetU/exec', // 二宮アカウント（@205tukhm）
+};
+const q = new URLSearchParams(location.search);
+const T = q.get('t') || '', URL_ = API[q.get('b') || '1'] || API['1'];
+const $ = (id) => document.getElementById(id);
+const fail = (msg) => { $('app').innerHTML = '<div class="done">' + msg + '</div>'; $('bar').classList.add('hide'); };
+let D = null, mth = '', wi = 0; const sel = new Set(), weeks = [];
+
+fetch(URL_ + '?p=schedinfo&t=' + encodeURIComponent(T)).then((r) => r.json()).then((d) => {
+  if (!d || !d.ok) return fail((d && d.msg) || 'このページの有効期限が切れています。LINEからもう一度お試しください。');
+  D = d;
+  $('loading').classList.add('hide'); $('main').classList.remove('hide'); $('bar').classList.remove('hide');
+  $('minn').textContent = D.min;
+  if (D.name) $('nm').value = D.name;
+  if (D.phone) $('ph').value = D.phone;
+  if (D.mode === 'op') {
+    $('ttl').textContent = 'オペレーターとお話しする日時'; $('dh').textContent = 'ご連絡のご希望日時'; $('mt').classList.remove('hide');
+    document.querySelectorAll('.mm').forEach((b) => b.onclick = () => { mth = b.dataset.m; document.querySelectorAll('.mm').forEach((x) => x.classList.toggle('on', x === b)); });
+  }
+  if (D.firm) $('firm').textContent = D.firm + 'との面談（無料）';
+  for (let i = 0; i < D.days.length; i += 5) weeks.push(D.days.slice(i, i + 5)); // 平日5日ずつ
+  draw(); upd();
+}).catch(() => fail('読み込めませんでした。通信のよい場所で、LINEからもう一度開いてください。'));
+
+function draw() {
+  const ds = weeks[wi]; const tb = $('tb');
+  let h = '<tr>' + ds.map((d) => '<th>' + d.label.replace('(', '<br>(') + '</th>').join('') + '</tr>';
+  D.hours.forEach((hr) => { const tx = hr + '〜' + (hr + 1) + '時'; h += '<tr>' + ds.map((d) => { const k = d.label + ' ' + tx; return '<td class="s' + (sel.has(k) ? ' on' : '') + '" data-k="' + k + '">' + tx + '</td>'; }).join('') + '</tr>'; });
+  tb.innerHTML = h;
+  tb.querySelectorAll('td.s').forEach((c) => c.onclick = () => { const k = c.dataset.k; if (sel.has(k)) { sel.delete(k); c.classList.remove('on'); } else { sel.add(k); c.classList.add('on'); } upd(); });
+  $('wk').textContent = ds[0].label.split('(')[0] + '〜' + ds[ds.length - 1].label.split('(')[0];
+  $('pv').disabled = wi === 0; $('nx').disabled = wi === weeks.length - 1;
+}
+$('pv').onclick = () => { if (wi > 0) { wi--; draw(); } };
+$('nx').onclick = () => { if (wi < weeks.length - 1) { wi++; draw(); } };
+function upd() { const n = sel.size; $('cnt').textContent = n < D.min ? ('あと' + (D.min - n) + 'つ選んでください（' + n + 'つ選択中）') : (n + 'つ選択中'); }
+
+$('go').onclick = () => {
+  const nm = $('nm').value.trim(), ph = $('ph').value.replace(/[^0-9０-９]/g, '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)), e = $('err');
+  if (!nm) { e.textContent = 'お名前を入力してください'; return; }
+  if (ph.length < 10 || ph.length > 11) { e.textContent = '電話番号を正しく入力してください'; return; }
+  if (D.mode === 'op' && !mth) { e.textContent = 'ご希望の方法を選んでください'; return; }
+  if (sel.size < D.min) { e.textContent = '時間を' + D.min + 'つ以上選んでください'; return; }
+  e.textContent = ''; const go = $('go'); go.disabled = true; go.textContent = '送信中…';
+  const order = []; D.days.forEach((d) => D.hours.forEach((hr) => { const k = d.label + ' ' + hr + '〜' + (hr + 1) + '時'; if (sel.has(k)) order.push(k); }));
+  const back = (msg) => { e.textContent = msg; go.disabled = false; go.textContent = 'この内容で申し込む'; };
+  fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ p: 'schedsubmit', t: T, slots: order, name: nm, phone: ph, method: mth }) })
+    .then((r) => r.json()).then((r) => {
+      if (r && r.ok) fail('お申し込みありがとうございます！<br>LINEにも内容をお送りしました。<br><br>このページを閉じて、LINEにお戻りください。');
+      else back((r && r.msg) || '送信できませんでした');
+    }).catch(() => back('送信できませんでした。もう一度お試しください'));
+};
+</script>
+</body>
+</html>

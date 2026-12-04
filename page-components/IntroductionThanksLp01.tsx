@@ -10,18 +10,21 @@ import GlobalFooter from "@/components/GlobalFooter";
 import IntroductionContactChannels from "@/components/IntroductionContactChannels";
 import {
   buildIntroductionReceptionLineUrl,
+  INTRODUCTION_RECEPTION_LINE_FALLBACK_URL,
   INTRODUCTION_RECEPTION_STORAGE_KEY,
   isValidIntroductionReceptionCode,
 } from "@/lib/introductionReception";
 
 export default function IntroductionThanksLp01() {
   const router = useRouter();
-  const [receptionLineUrl, setReceptionLineUrl] = useState<string>();
+  const [receptionLineUrl, setReceptionLineUrl] = useState(INTRODUCTION_RECEPTION_LINE_FALLBACK_URL);
+  const [hasReceptionCode, setHasReceptionCode] = useState(false);
 
   useEffect(() => {
     const receptionCode = sessionStorage.getItem(INTRODUCTION_RECEPTION_STORAGE_KEY);
     if (isValidIntroductionReceptionCode(receptionCode)) {
       setReceptionLineUrl(buildIntroductionReceptionLineUrl(receptionCode!));
+      setHasReceptionCode(true);
     }
 
     if (router.pathname !== "/introduction-lp01/thanks") return;
@@ -59,6 +62,7 @@ export default function IntroductionThanksLp01() {
             <IntroductionContactChannels
               variant="thanks"
               lineContactUrl={receptionLineUrl}
+              isReceptionLineUrl={hasReceptionCode}
               showPhone={false}
             />
           </div>

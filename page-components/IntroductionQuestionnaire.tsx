@@ -139,7 +139,6 @@ export default function IntroductionQuestionnaire() {
   const [inheritanceAssets, setInheritanceAssets] = useState<string[]>([]);
   const [inheritanceStatus, setInheritanceStatus] = useState("");
   const [currentTaxAdvisorContract, setCurrentTaxAdvisorContract] = useState("");
-  const [advisoryContractPreference, setAdvisoryContractPreference] = useState("");
   const [requestTypes, setRequestTypes] = useState<string[]>([]);
   const [requestDetail, setRequestDetail] = useState("");
   const [businessType, setBusinessType] = useState("");
@@ -186,7 +185,7 @@ export default function IntroductionQuestionnaire() {
   const isCorporate = businessType === "法人";
   const isIndividual = businessType === "個人";
   const isCorporationPlanned = businessType === "法人設立予定";
-  const requiresContractQuestions = isCorporate || isIndividual || isCorporationPlanned;
+  const requiresCurrentTaxAdvisorContract = isCorporate || isIndividual || isCorporationPlanned;
   const requiresIndustry = isCorporate || isIndividual || isCorporationPlanned;
   const isBusinessTypeFixed = clientType === "法人" || clientType === "法人設立・法人化予定" || clientType === "個人事業主・フリーランス";
   const isInheritanceTax = clientType === "相続税申告";
@@ -211,7 +210,7 @@ export default function IntroductionQuestionnaire() {
     businessType
     && (!isCorporate || companyName.trim())
     && (!requiresIndustry || industry.trim())
-    && (!requiresContractQuestions || (advisoryContractPreference && currentTaxAdvisorContract)),
+    && (!requiresCurrentTaxAdvisorContract || currentTaxAdvisorContract),
   );
 
   function selectClientType(type: string) {
@@ -254,7 +253,6 @@ export default function IntroductionQuestionnaire() {
           inheritanceAssets,
           inheritanceStatus,
           currentTaxAdvisorContract,
-          advisoryContractPreference,
           businessType,
           companyName: companyName.trim(),
           industry: industry.trim(),
@@ -450,8 +448,7 @@ export default function IntroductionQuestionnaire() {
                     {PREFERRED_CONTACT_METHOD_OPTIONS.map((option) => <label key={option} className={`intro-questionnaire__compact-choice ${preferredContactMethod === option ? "is-selected" : ""}`}><input type="radio" name="preferredContactMethod" value={option} checked={preferredContactMethod === option} onChange={(event) => setPreferredContactMethod(event.target.value)} /><span>{option}</span></label>)}
                   </div>
                 </fieldset>
-                {requiresContractQuestions && <label>税理士との顧問契約を希望する<select value={advisoryContractPreference} onChange={(event) => setAdvisoryContractPreference(event.target.value)} required><option value="">選択してください</option><option value="はい">はい</option><option value="いいえ">いいえ</option><option value="未定">未定</option></select></label>}
-                {requiresContractQuestions && <label>現在の税理士契約の有無<select value={currentTaxAdvisorContract} onChange={(event) => setCurrentTaxAdvisorContract(event.target.value)} required><option value="">選択してください</option><option value="契約している">契約している</option><option value="契約していない">契約していない</option></select></label>}
+                {requiresCurrentTaxAdvisorContract && <label>現在の税理士契約の有無<select value={currentTaxAdvisorContract} onChange={(event) => setCurrentTaxAdvisorContract(event.target.value)} required><option value="">選択してください</option><option value="契約している">契約している</option><option value="契約していない">契約していない</option></select></label>}
                 <label className="intro-questionnaire__agreement"><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} /><span><a href="https://orb-inc.co.jp/privacy-policy" target="_blank" rel="noreferrer">プライバシーポリシー</a>に同意する</span></label>
               </div>
               {submitError && <p className="intro-questionnaire__error">{submitError}</p>}

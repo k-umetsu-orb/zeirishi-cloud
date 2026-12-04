@@ -2,20 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { ArrowRight, PhoneCall, X } from "lucide-react";
-import lineQrImage from "@/images/line-official-account-qr.png";
+import { INTRODUCTION_RECEPTION_LINE_FALLBACK_URL } from "@/lib/introductionReception";
 
 const PHONE_NUMBER = "050-1794-7884";
-const LINE_CONTACT_URL = "https://lin.ee/SVZWO4v";
 
 export default function IntroductionContactChannels({
   variant = "form",
   onPhoneClick,
-  lineContactUrl = LINE_CONTACT_URL,
+  lineContactUrl = INTRODUCTION_RECEPTION_LINE_FALLBACK_URL,
+  isReceptionLineUrl,
   showPhone = true,
 }: {
   variant?: "form" | "thanks" | "sticky";
   onPhoneClick?: () => void;
   lineContactUrl?: string;
+  isReceptionLineUrl?: boolean;
   showPhone?: boolean;
 }) {
   const [isLineModalOpen, setIsLineModalOpen] = useState(false);
@@ -23,7 +24,7 @@ export default function IntroductionContactChannels({
   const [hasQrCodeError, setHasQrCodeError] = useState(false);
   const lineButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const usesReceptionLink = lineContactUrl !== LINE_CONTACT_URL;
+  const usesReceptionLink = isReceptionLineUrl ?? false;
 
   function closeLineModal() {
     setIsLineModalOpen(false);
@@ -31,13 +32,8 @@ export default function IntroductionContactChannels({
   }
 
   useEffect(() => {
-    if (!usesReceptionLink) {
-      setDynamicQrCode(undefined);
-      setHasQrCodeError(false);
-      return;
-    }
-
     let isActive = true;
+    setDynamicQrCode(undefined);
     setHasQrCodeError(false);
     void import("qrcode")
       .then(({ default: QRCode }) => QRCode.toDataURL(lineContactUrl, {
@@ -56,7 +52,7 @@ export default function IntroductionContactChannels({
     return () => {
       isActive = false;
     };
-  }, [lineContactUrl, usesReceptionLink]);
+  }, [lineContactUrl]);
 
   useEffect(() => {
     if (!isLineModalOpen) return;
@@ -148,18 +144,18 @@ export default function IntroductionContactChannels({
               )}
             </p>
             <div className="intro-line-modal__qr">
-              {usesReceptionLink && !dynamicQrCode ? (
+              {!dynamicQrCode ? (
                 <span className="intro-line-modal__qr-loading">
                   {hasQrCodeError ? "QRコードを生成できませんでした。下のリンクをご利用ください。" : "QRコードを生成しています"}
                 </span>
               ) : (
                 <Image
-                  src={dynamicQrCode || lineQrImage}
+                  src={dynamicQrCode}
                   alt="税理士クラウド公式LINEのQRコード"
                   width={264}
                   height={264}
                   priority
-                  unoptimized={Boolean(dynamicQrCode)}
+                  unoptimized
                 />
               )}
             </div>
