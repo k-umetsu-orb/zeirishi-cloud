@@ -128,7 +128,7 @@ $('go').onclick = () => {
     : fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ p: 'schedsubmit', t: T, slots: order, name: nm, phone: ph, method: mth }) });
   req.then((r) => r.json()).then((r) => {
       if (r && r.ok) fail(PUBLIC
-        ? 'お申し込みありがとうございます！<br>担当者よりお電話にてご連絡いたします。'
+        ? 'お申し込みありがとうございます！<br>日程が確定次第、担当者よりご連絡いたします。'
         : 'お申し込みありがとうございます！<br>LINEにも内容をお送りしました。<br><br>このページを閉じて、LINEにお戻りください。');
       else back((r && r.msg) || '送信できませんでした');
     }).catch(() => back('送信できませんでした。もう一度お試しください'));
