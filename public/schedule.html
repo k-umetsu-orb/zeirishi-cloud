@@ -29,6 +29,7 @@ td.s.on{background:#1F4E9C;color:#fff;border-color:#1F4E9C;font-weight:bold}
 .btn:disabled{background:#9aa9c7}
 .cnt{text-align:center;font-size:12px;color:#666;margin-bottom:6px}
 .done{text-align:center;padding:60px 20px;font-size:15px;line-height:1.8}
+.demo{margin:0 0 10px;padding:9px 10px;border-radius:8px;background:#fff4d6;color:#7a5800;font-size:12px;font-weight:bold;text-align:center}
 .hide{display:none}
 </style>
 </head>
@@ -42,6 +43,7 @@ td.s.on{background:#1F4E9C;color:#fff;border-color:#1F4E9C;font-weight:bold}
 <div class="wrap" id="app">
   <div class="done" id="loading">読み込み中…</div>
   <div id="main" class="hide">
+    <p class="demo hide" id="demo">テスト表示です。入力・選択はできますが、予約は送信されません。</p>
     <h1 id="ttl">面談のお申し込み</h1><p class="sub" id="firm"></p>
     <div class="f"><label>お名前<span class="req">必須</span></label><input id="nm" placeholder="山田 太郎" autocomplete="name">
       <label>電話番号<span class="req">必須</span></label><input id="ph" type="tel" placeholder="090-1234-5678" autocomplete="tel"></div>
@@ -58,15 +60,28 @@ const API = {
   '2': 'https://script.google.com/macros/s/AKfycbwTBRy9f6TNCX-ZsBlPJSeRvm3Fkl0VIazVtnand7HwN2VHMhnhcewMrYWebegDZetU/exec', // 二宮アカウント（@205tukhm）
 };
 const q = new URLSearchParams(location.search);
-const T = q.get('t') || '', URL_ = API[q.get('b') || '1'] || API['1'];
+const T = q.get('t') || '', URL_ = API[q.get('b') || '2'] || API['2'];
+const DEMO = q.get('demo') === '1';
 const $ = (id) => document.getElementById(id);
 const fail = (msg) => { $('app').innerHTML = '<div class="done">' + msg + '</div>'; $('bar').classList.add('hide'); };
 let D = null, mth = '', wi = 0; const sel = new Set(), weeks = [];
 
-fetch(URL_ + '?p=schedinfo&t=' + encodeURIComponent(T)).then((r) => r.json()).then((d) => {
+function demoData() {
+  const wd = ['日', '月', '火', '水', '木', '金', '土'], days = [];
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  while (days.length < 10) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0 && d.getDay() !== 6) days.push({ label: (d.getMonth() + 1) + '/' + d.getDate() + '(' + wd[d.getDay()] + ')' });
+  }
+  return { ok: true, min: 3, name: '', phone: '', mode: '', firm: 'テスト税理士事務所', days, hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] };
+}
+
+function init(d) {
   if (!d || !d.ok) return fail((d && d.msg) || 'このページの有効期限が切れています。LINEからもう一度お試しください。');
   D = d;
   $('loading').classList.add('hide'); $('main').classList.remove('hide'); $('bar').classList.remove('hide');
+  if (DEMO) $('demo').classList.remove('hide');
   $('minn').textContent = D.min;
   if (D.name) $('nm').value = D.name;
   if (D.phone) $('ph').value = D.phone;
@@ -77,7 +92,10 @@ fetch(URL_ + '?p=schedinfo&t=' + encodeURIComponent(T)).then((r) => r.json()).th
   if (D.firm) $('firm').textContent = D.firm + 'との面談（無料）';
   for (let i = 0; i < D.days.length; i += 5) weeks.push(D.days.slice(i, i + 5)); // 平日5日ずつ
   draw(); upd();
-}).catch(() => fail('読み込めませんでした。通信のよい場所で、LINEからもう一度開いてください。'));
+}
+
+if (DEMO) init(demoData());
+else fetch(URL_ + '?p=schedinfo&t=' + encodeURIComponent(T)).then((r) => r.json()).then(init).catch(() => fail('読み込めませんでした。通信のよい場所で、LINEからもう一度開いてください。'));
 
 function draw() {
   const ds = weeks[wi]; const tb = $('tb');
@@ -98,6 +116,7 @@ $('go').onclick = () => {
   if (ph.length < 10 || ph.length > 11) { e.textContent = '電話番号を正しく入力してください'; return; }
   if (D.mode === 'op' && !mth) { e.textContent = 'ご希望の方法を選んでください'; return; }
   if (sel.size < D.min) { e.textContent = '時間を' + D.min + 'つ以上選んでください'; return; }
+  if (DEMO) { e.textContent = 'テスト表示のため、予約は送信されません。'; return; }
   e.textContent = ''; const go = $('go'); go.disabled = true; go.textContent = '送信中…';
   const order = []; D.days.forEach((d) => D.hours.forEach((hr) => { const k = d.label + ' ' + hr + '〜' + (hr + 1) + '時'; if (sel.has(k)) order.push(k); }));
   const back = (msg) => { e.textContent = msg; go.disabled = false; go.textContent = 'この内容で申し込む'; };
