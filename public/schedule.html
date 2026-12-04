@@ -39,6 +39,7 @@ td.s.on{background:#1F4E9C;color:#fff;border-color:#1F4E9C;font-weight:bold}
   ・このファイル1つだけで動きます（画像・外部ファイルなし）
   ・LINEボットが「…/schedule.html?t=（合言葉）&b=（ボットの番号）」の形で開きます
   ・送信先は下の API（Google Apps Script のボット）です。ボットを作り直したときだけ書き換えます
+  ・t なしで開いた場合は誰でも使える申し込みフォームになり、/api/schedule（社内へメール通知）に送信します
 -->
 <div class="wrap" id="app">
   <div class="done" id="loading">読み込み中…</div>
@@ -62,11 +63,12 @@ const API = {
 const q = new URLSearchParams(location.search);
 const T = q.get('t') || '', URL_ = API[q.get('b') || '2'] || API['2'];
 const DEMO = q.get('demo') === '1';
+const PUBLIC = !DEMO && !T; // トークンなし＝誰でも使えるフォーム
 const $ = (id) => document.getElementById(id);
 const fail = (msg) => { $('app').innerHTML = '<div class="done">' + msg + '</div>'; $('bar').classList.add('hide'); };
 let D = null, mth = '', wi = 0; const sel = new Set(), weeks = [];
 
-function demoData() {
+function localData(firm) {
   const wd = ['日', '月', '火', '水', '木', '金', '土'], days = [];
   const d = new Date();
   d.setHours(12, 0, 0, 0);
@@ -74,7 +76,7 @@ function demoData() {
     d.setDate(d.getDate() + 1);
     if (d.getDay() !== 0 && d.getDay() !== 6) days.push({ label: (d.getMonth() + 1) + '/' + d.getDate() + '(' + wd[d.getDay()] + ')' });
   }
-  return { ok: true, min: 3, name: '', phone: '', mode: '', firm: 'テスト税理士事務所', days, hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] };
+  return { ok: true, min: 3, name: '', phone: '', mode: '', firm, days, hours: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] };
 }
 
 function init(d) {
@@ -94,7 +96,8 @@ function init(d) {
   draw(); upd();
 }
 
-if (DEMO) init(demoData());
+if (DEMO) init(localData('テスト税理士事務所'));
+else if (PUBLIC) init(localData(''));
 else fetch(URL_ + '?p=schedinfo&t=' + encodeURIComponent(T)).then((r) => r.json()).then(init).catch(() => fail('読み込めませんでした。通信のよい場所で、LINEからもう一度開いてください。'));
 
 function draw() {
@@ -120,9 +123,13 @@ $('go').onclick = () => {
   e.textContent = ''; const go = $('go'); go.disabled = true; go.textContent = '送信中…';
   const order = []; D.days.forEach((d) => D.hours.forEach((hr) => { const k = d.label + ' ' + hr + '〜' + (hr + 1) + '時'; if (sel.has(k)) order.push(k); }));
   const back = (msg) => { e.textContent = msg; go.disabled = false; go.textContent = 'この内容で申し込む'; };
-  fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ p: 'schedsubmit', t: T, slots: order, name: nm, phone: ph, method: mth }) })
-    .then((r) => r.json()).then((r) => {
-      if (r && r.ok) fail('お申し込みありがとうございます！<br>LINEにも内容をお送りしました。<br><br>このページを閉じて、LINEにお戻りください。');
+  const req = PUBLIC
+    ? fetch('/api/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: order, name: nm, phone: ph }) })
+    : fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ p: 'schedsubmit', t: T, slots: order, name: nm, phone: ph, method: mth }) });
+  req.then((r) => r.json()).then((r) => {
+      if (r && r.ok) fail(PUBLIC
+        ? 'お申し込みありがとうございます！<br>担当者よりお電話にてご連絡いたします。'
+        : 'お申し込みありがとうございます！<br>LINEにも内容をお送りしました。<br><br>このページを閉じて、LINEにお戻りください。');
       else back((r && r.msg) || '送信できませんでした');
     }).catch(() => back('送信できませんでした。もう一度お試しください'));
 };

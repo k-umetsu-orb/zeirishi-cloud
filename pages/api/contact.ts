@@ -5,7 +5,7 @@ import { formatContactSourceUrl, INTRODUCTION_FORM_FLOW } from "@/lib/contactSou
 import { normalizeContactableTimes, normalizePreferredContactMethod } from "@/lib/introductionContactPreferences";
 import { normalizeIntroductionRequestTypes } from "@/lib/introductionRequestTypes";
 
-const NOTIFY_TO = ["k.umezu@orb-inc.co.jp", "himori@orb-inc.co.jp", "y.suzuki@orb-inc.co.jp", "s.ohori@orb-inc.co.jp", "n.iida@orb-inc.co.jp"];
+export const NOTIFY_TO = ["k.umezu@orb-inc.co.jp", "himori@orb-inc.co.jp", "y.suzuki@orb-inc.co.jp", "s.ohori@orb-inc.co.jp", "n.iida@orb-inc.co.jp"];
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
