@@ -76,9 +76,10 @@ async function sendEmail({
     to: Array.isArray(to) ? to : [to],
     replyTo,
     subject,
-    html: `<pre style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; white-space: pre-wrap; line-height: 1.7;">${escapeHtml(
+    text,
+    html: `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.7;">${escapeHtml(
       text,
-    )}</pre>`,
+    ).replace(/\n/g, "<br>\n")}</div>`,
   });
 
   if (error) {
