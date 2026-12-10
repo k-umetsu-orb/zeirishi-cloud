@@ -53,7 +53,7 @@ export default function IntroductionThanksLp01() {
           <div className="mt-8 space-y-2 text-sm text-muted-foreground leading-relaxed">
             <p>ご入力いただいた内容を確認のうえ、</p>
             <p>1〜3営業日以内に担当者よりご連絡いたします。</p>
-            <p className="font-bold text-foreground">担当者よりご希望の連絡方法でご連絡いたします。</p>
+            <p className="font-bold text-foreground">担当者よりご連絡いたします。</p>
             <p>自動返信メールをお送りしておりますのでご確認ください。</p>
           </div>
 
